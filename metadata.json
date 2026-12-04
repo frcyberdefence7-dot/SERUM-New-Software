@@ -1,0 +1,6 @@
+{
+  "name": "LIFE CARE DIAGNOSTIC CENTRE",
+  "description": "Full-stack pathology laboratory and diagnostic centre management platform with online test booking, home sample collection, role-based portals, and verified PDF report delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

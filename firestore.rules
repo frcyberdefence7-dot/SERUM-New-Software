@@ -1,0 +1,445 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isSignedIn() && request.auth.token.email == 'bwitindia9@gmail.com';
+    }
+
+    function hasRoleDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isActiveAccount() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin() || (isSignedIn() && hasRoleDoc() && isActiveAccount() && getUserRole() == 'SUPER_ADMIN');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isSignedIn() && hasRoleDoc() && isActiveAccount() && getUserRole() == 'ADMIN');
+    }
+
+    function isStaff() {
+      return isSignedIn() && hasRoleDoc() && isActiveAccount() && getUserRole() == 'STAFF';
+    }
+
+    function isDoctor() {
+      return isSignedIn() && hasRoleDoc() && isActiveAccount() && getUserRole() == 'DOCTOR';
+    }
+
+    function isClinicalOrAdmin() {
+      return isAdmin() || isStaff() || isDoctor();
+    }
+
+    function isValidTimestampStr(val) {
+      return val is string && val.size() >= 10 && val.size() <= 40;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'role', 'branchId', 'active', 'permissions', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.role in ['SUPER_ADMIN', 'ADMIN', 'STAFF', 'DOCTOR', 'PATIENT']
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 128))
+        && data.active is bool
+        && (!('permissions' in data) || (data.permissions is string && data.permissions.size() <= 500))
+        && isValidTimestampStr(data.createdAt)
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidBranch(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'city', 'address', 'phone', 'active', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'city', 'address', 'phone', 'hours', 'homeCollectionAvailable', 'active', 'createdAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 24
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.address is string && data.address.size() >= 4 && data.address.size() <= 300
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 24
+        && (!('hours' in data) || (data.hours is string && data.hours.size() <= 120))
+        && (!('homeCollectionAvailable' in data) || data.homeCollectionAvailable is bool)
+        && data.active is bool
+        && isValidTimestampStr(data.createdAt);
+    }
+
+    function isValidTest(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'category', 'price', 'sampleType', 'turnaroundTime', 'fastingRequired', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'category', 'description', 'price', 'sampleType', 'preparation', 'turnaroundTime', 'fastingRequired', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 32
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && data.price is number && data.price >= 0 && data.price <= 500000
+        && data.sampleType is string && data.sampleType.size() >= 2 && data.sampleType.size() <= 100
+        && (!('preparation' in data) || (data.preparation is string && data.preparation.size() <= 400))
+        && data.turnaroundTime is string && data.turnaroundTime.size() >= 2 && data.turnaroundTime.size() <= 80
+        && data.fastingRequired is bool
+        && data.active is bool
+        && isValidTimestampStr(data.createdAt)
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidPackage(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'originalPrice', 'discountedPrice', 'fastingRequired', 'turnaroundTime', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'category', 'description', 'includedTestsSummary', 'testCount', 'originalPrice', 'discountedPrice', 'fastingRequired', 'turnaroundTime', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 32
+        && (!('category' in data) || (data.category is string && data.category.size() <= 80))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && (!('includedTestsSummary' in data) || (data.includedTestsSummary is string && data.includedTestsSummary.size() <= 800))
+        && (!('testCount' in data) || (data.testCount is number && data.testCount >= 1 && data.testCount <= 200))
+        && data.originalPrice is number && data.originalPrice >= 0 && data.originalPrice <= 500000
+        && data.discountedPrice is number && data.discountedPrice >= 0 && data.discountedPrice <= 500000
+        && data.fastingRequired is bool
+        && data.turnaroundTime is string && data.turnaroundTime.size() >= 2 && data.turnaroundTime.size() <= 80
+        && data.active is bool
+        && isValidTimestampStr(data.createdAt)
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidDoctor(data) {
+      return data.keys().hasAll(['id', 'name', 'qualification', 'specialization', 'registrationNumber', 'active', 'createdAt'])
+        && data.keys().hasOnly(['id', 'name', 'qualification', 'specialization', 'registrationNumber', 'branchId', 'experienceYears', 'bio', 'photoUrl', 'userUid', 'active', 'createdAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.qualification is string && data.qualification.size() >= 2 && data.qualification.size() <= 160
+        && data.specialization is string && data.specialization.size() >= 2 && data.specialization.size() <= 140
+        && data.registrationNumber is string && data.registrationNumber.size() >= 2 && data.registrationNumber.size() <= 80
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 128))
+        && (!('experienceYears' in data) || (data.experienceYears is number && data.experienceYears >= 0 && data.experienceYears <= 80))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 800))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 300))
+        && (!('userUid' in data) || (data.userUid is string && data.userUid.size() <= 128))
+        && data.active is bool
+        && isValidTimestampStr(data.createdAt);
+    }
+
+    function isValidFamilyMember(data) {
+      return data.keys().hasAll(['id', 'ownerUid', 'fullName', 'relation', 'age', 'gender', 'createdAt'])
+        && data.keys().hasOnly(['id', 'ownerUid', 'fullName', 'relation', 'age', 'gender', 'phone', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.relation is string && data.relation.size() >= 2 && data.relation.size() <= 50
+        && data.age is number && data.age >= 0 && data.age <= 130
+        && data.gender in ['Male', 'Female', 'Other']
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && isValidTimestampStr(data.createdAt);
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['id', 'bookingCode', 'patientUid', 'patientName', 'patientPhone', 'age', 'gender', 'branchId', 'collectionType', 'bookingDate', 'timeSlot', 'itemsSummary', 'totalAmount', 'status', 'paymentMethod', 'paymentStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'bookingCode', 'patientUid', 'patientName', 'patientEmail', 'patientPhone', 'age', 'gender', 'branchId', 'collectionType', 'address', 'bookingDate', 'timeSlot', 'itemsSummary', 'totalAmount', 'status', 'assignedStaffUid', 'assignedStaffName', 'sampleBarcode', 'notes', 'paymentMethod', 'paymentStatus', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.bookingCode is string && data.bookingCode.size() >= 4 && data.bookingCode.size() <= 32
+        && isValidId(data.patientUid)
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120
+        && (!('patientEmail' in data) || (data.patientEmail is string && data.patientEmail.size() <= 200))
+        && data.patientPhone is string && data.patientPhone.size() >= 6 && data.patientPhone.size() <= 24
+        && data.age is number && data.age >= 0 && data.age <= 130
+        && data.gender in ['Male', 'Female', 'Other']
+        && data.branchId is string && data.branchId.size() >= 1 && data.branchId.size() <= 128
+        && data.collectionType in ['HOME_COLLECTION', 'LAB_VISIT']
+        && (!('address' in data) || (data.address is string && data.address.size() <= 400))
+        && data.bookingDate is string && data.bookingDate.size() >= 8 && data.bookingDate.size() <= 20
+        && data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 40
+        && data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 800
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000
+        && data.status in ['BOOKED', 'CONFIRMED', 'SAMPLE_COLLECTION', 'SAMPLE_RECEIVED', 'PROCESSING', 'REPORT_READY', 'COMPLETED', 'CANCELLED']
+        && (!('assignedStaffUid' in data) || (data.assignedStaffUid is string && data.assignedStaffUid.size() <= 128))
+        && (!('assignedStaffName' in data) || (data.assignedStaffName is string && data.assignedStaffName.size() <= 120))
+        && (!('sampleBarcode' in data) || (data.sampleBarcode is string && data.sampleBarcode.size() <= 64))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.paymentMethod in ['CASH', 'UPI', 'ONLINE']
+        && data.paymentStatus in ['PENDING', 'VERIFIED', 'REFUNDED']
+        && isValidTimestampStr(data.createdAt)
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'reportNumber', 'bookingId', 'bookingCode', 'patientUid', 'patientName', 'testSummary', 'reportDate', 'fileId', 'fileName', 'fileSize', 'status', 'uploadedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'reportNumber', 'bookingId', 'bookingCode', 'patientUid', 'patientName', 'patientPhone', 'testSummary', 'reportDate', 'fileId', 'fileName', 'fileSize', 'assignedDoctorUid', 'assignedDoctorName', 'status', 'verificationNotes', 'digitalSignatureText', 'uploadedByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.reportNumber is string && data.reportNumber.size() >= 3 && data.reportNumber.size() <= 40
+        && isValidId(data.bookingId)
+        && data.bookingCode is string && data.bookingCode.size() >= 4 && data.bookingCode.size() <= 32
+        && isValidId(data.patientUid)
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120
+        && (!('patientPhone' in data) || (data.patientPhone is string && data.patientPhone.size() <= 24))
+        && data.testSummary is string && data.testSummary.size() >= 2 && data.testSummary.size() <= 500
+        && data.reportDate is string && data.reportDate.size() >= 8 && data.reportDate.size() <= 20
+        && data.fileId is string && data.fileId.size() >= 3 && data.fileId.size() <= 160
+        && data.fileName is string && data.fileName.size() >= 3 && data.fileName.size() <= 200
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 10485760
+        && (!('assignedDoctorUid' in data) || (data.assignedDoctorUid is string && data.assignedDoctorUid.size() <= 128))
+        && (!('assignedDoctorName' in data) || (data.assignedDoctorName is string && data.assignedDoctorName.size() <= 120))
+        && data.status in ['UPLOADED', 'PENDING_VERIFICATION', 'APPROVED', 'REJECTED']
+        && (!('verificationNotes' in data) || (data.verificationNotes is string && data.verificationNotes.size() <= 600))
+        && (!('digitalSignatureText' in data) || (data.digitalSignatureText is string && data.digitalSignatureText.size() <= 200))
+        && isValidId(data.uploadedByUid)
+        && isValidTimestampStr(data.createdAt)
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['id', 'invoiceNumber', 'bookingId', 'bookingCode', 'patientUid', 'patientName', 'amount', 'method', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'invoiceNumber', 'bookingId', 'bookingCode', 'patientUid', 'patientName', 'amount', 'method', 'transactionRef', 'status', 'verifiedByUid', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 3 && data.invoiceNumber.size() <= 40
+        && isValidId(data.bookingId)
+        && data.bookingCode is string && data.bookingCode.size() >= 4 && data.bookingCode.size() <= 32
+        && isValidId(data.patientUid)
+        && data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 120
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000
+        && data.method in ['CASH', 'UPI', 'ONLINE']
+        && (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() <= 100))
+        && data.status in ['PENDING', 'VERIFIED', 'REFUNDED', 'FAILED']
+        && (!('verifiedByUid' in data) || (data.verifiedByUid is string && data.verifiedByUid.size() <= 128))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidTimestampStr(data.createdAt)
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'recipientUid', 'channel', 'deliveryStatus', 'title', 'message', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'recipientUid', 'channel', 'deliveryStatus', 'title', 'message', 'bookingCode', 'read', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.recipientUid)
+        && data.channel in ['IN_APP', 'EMAIL', 'SMS', 'WHATSAPP']
+        && data.deliveryStatus in ['LOGGED_IN_APP', 'PROVIDER_NOT_CONFIGURED', 'SENT']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+        && (!('bookingCode' in data) || (data.bookingCode is string && data.bookingCode.size() <= 32))
+        && data.read is bool
+        && isValidTimestampStr(data.createdAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorEmail', 'actorRole', 'action', 'resourceType', 'resourceId', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'actorRole', 'action', 'resourceType', 'resourceId', 'details', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() <= 200
+        && data.actorRole is string && data.actorRole.size() <= 40
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 100
+        && data.resourceType is string && data.resourceType.size() >= 2 && data.resourceType.size() <= 60
+        && data.resourceId is string && data.resourceId.size() >= 1 && data.resourceId.size() <= 128
+        && (!('details' in data) || (data.details is string && data.details.size() <= 500))
+        && isValidTimestampStr(data.createdAt);
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['id', 'heroTitle', 'heroSubtitle', 'emergencyHelpline', 'contactEmail', 'operatingHours', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'heroTitle', 'heroSubtitle', 'emergencyHelpline', 'contactEmail', 'operatingHours', 'announcement', 'updatedAt'])
+        && data.id is string && data.id.size() <= 128
+        && data.heroTitle is string && data.heroTitle.size() >= 3 && data.heroTitle.size() <= 200
+        && data.heroSubtitle is string && data.heroSubtitle.size() >= 3 && data.heroSubtitle.size() <= 400
+        && data.emergencyHelpline is string && data.emergencyHelpline.size() >= 4 && data.emergencyHelpline.size() <= 40
+        && data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 120
+        && data.operatingHours is string && data.operatingHours.size() >= 3 && data.operatingHours.size() <= 120
+        && (!('announcement' in data) || (data.announcement is string && data.announcement.size() <= 250))
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    function isValidSystemSetting(data) {
+      return data.keys().hasAll(['id', 'enableCashPayment', 'enableUpiPayment', 'enableOnlineGateway', 'reportRetentionDays', 'requireDoctorSignature', 'sessionTimeoutMinutes', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'upiId', 'enableCashPayment', 'enableUpiPayment', 'enableOnlineGateway', 'reportRetentionDays', 'requireDoctorSignature', 'sessionTimeoutMinutes', 'updatedAt'])
+        && data.id is string && data.id.size() <= 128
+        && (!('upiId' in data) || (data.upiId is string && data.upiId.size() <= 120))
+        && data.enableCashPayment is bool
+        && data.enableUpiPayment is bool
+        && data.enableOnlineGateway is bool
+        && data.reportRetentionDays is number && data.reportRetentionDays >= 30 && data.reportRetentionDays <= 3650
+        && data.requireDoctorSignature is bool
+        && data.sessionTimeoutMinutes is number && data.sessionTimeoutMinutes >= 5 && data.sessionTimeoutMinutes <= 1440
+        && isValidTimestampStr(data.updatedAt);
+    }
+
+    // 4. Collection Rules
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(uid) && isSignedIn() && isValidUser(incoming()) && incoming().uid == uid && (
+        isSuperAdmin() ||
+        (isAdmin() && incoming().role in ['STAFF', 'DOCTOR', 'PATIENT']) ||
+        (request.auth.uid == uid && incoming().role == 'PATIENT' && incoming().active == true) ||
+        (request.auth.uid == uid && isBootstrappedSuperAdmin() && incoming().role == 'SUPER_ADMIN' && incoming().active == true)
+      );
+      allow update: if isValidId(uid) && isSignedIn() && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isSuperAdmin() ||
+          (isAdmin() && existing().role != 'SUPER_ADMIN' && incoming().role in ['STAFF', 'DOCTOR', 'PATIENT']) ||
+          (request.auth.uid == uid && incoming().role == existing().role && incoming().active == existing().active
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isSuperAdmin() && request.auth.uid != uid;
+    }
+
+    match /branches/{branchId} {
+      allow get: if isValidId(branchId);
+      allow list: if true;
+      allow create, update: if isValidId(branchId) && isSuperAdmin() && isValidBranch(incoming()) && incoming().id == branchId;
+      allow delete: if isValidId(branchId) && isSuperAdmin();
+    }
+
+    match /tests/{testId} {
+      allow get: if isValidId(testId);
+      allow list: if true;
+      allow create, update: if isValidId(testId) && isAdmin() && isValidTest(incoming()) && incoming().id == testId;
+      allow delete: if isValidId(testId) && isAdmin();
+    }
+
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if true;
+      allow create, update: if isValidId(packageId) && isAdmin() && isValidPackage(incoming()) && incoming().id == packageId;
+      allow delete: if isValidId(packageId) && isAdmin();
+    }
+
+    match /doctors/{doctorId} {
+      allow get: if isValidId(doctorId);
+      allow list: if true;
+      allow create, update: if isValidId(doctorId) && isAdmin() && isValidDoctor(incoming()) && incoming().id == doctorId;
+      allow delete: if isValidId(doctorId) && isAdmin();
+    }
+
+    match /familyMembers/{memberId} {
+      allow get: if isValidId(memberId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(memberId) && isSignedIn() && isValidFamilyMember(incoming()) && incoming().id == memberId && (incoming().ownerUid == request.auth.uid || isAdmin());
+      allow update: if isValidId(memberId) && isSignedIn() && isValidFamilyMember(incoming()) && incoming().ownerUid == existing().ownerUid && incoming().createdAt == existing().createdAt && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow delete: if isValidId(memberId) && isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && isSignedIn() && (existing().patientUid == request.auth.uid || isClinicalOrAdmin());
+      allow list: if isSignedIn() && (resource.data.patientUid == request.auth.uid || isClinicalOrAdmin());
+      allow create: if isValidId(bookingId) && isSignedIn() && isValidBooking(incoming()) && incoming().id == bookingId && (
+        (incoming().patientUid == request.auth.uid && incoming().status == 'BOOKED' && incoming().paymentStatus == 'PENDING') ||
+        isAdmin() || isStaff()
+      );
+      allow update: if isValidId(bookingId) && isSignedIn() && isValidBooking(incoming())
+        && incoming().id == existing().id
+        && incoming().patientUid == existing().patientUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isStaff() && existing().status != 'COMPLETED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sampleBarcode', 'notes', 'updatedAt'])) ||
+          (existing().patientUid == request.auth.uid && existing().status == 'BOOKED' && incoming().status == 'CANCELLED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+        );
+      allow delete: if isValidId(bookingId) && isSuperAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (
+        (existing().patientUid == request.auth.uid && existing().status == 'APPROVED') ||
+        isAdmin() || isDoctor()
+      );
+      allow list: if isSignedIn() && (
+        (resource.data.patientUid == request.auth.uid && resource.data.status == 'APPROVED') ||
+        isAdmin() || isDoctor()
+      );
+      allow create: if isValidId(reportId) && isAdmin() && isValidReport(incoming()) && incoming().id == reportId && incoming().uploadedByUid == request.auth.uid;
+      allow update: if isValidId(reportId) && isSignedIn() && isValidReport(incoming())
+        && incoming().id == existing().id
+        && incoming().patientUid == existing().patientUid
+        && incoming().bookingId == existing().bookingId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin() ||
+          (isDoctor() && existing().status in ['UPLOADED', 'PENDING_VERIFICATION', 'REJECTED']
+            && incoming().status in ['APPROVED', 'REJECTED']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verificationNotes', 'digitalSignatureText', 'updatedAt']))
+        );
+      allow delete: if isValidId(reportId) && isSuperAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isSignedIn() && (existing().patientUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.patientUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(paymentId) && isSignedIn() && isValidPayment(incoming()) && incoming().id == paymentId && (
+        (incoming().patientUid == request.auth.uid && incoming().status == 'PENDING') ||
+        isAdmin()
+      );
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPayment(incoming())
+        && incoming().id == existing().id
+        && incoming().patientUid == existing().patientUid
+        && incoming().bookingId == existing().bookingId
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(paymentId) && isSuperAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.recipientUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) && incoming().id == notificationId && (
+        incoming().recipientUid == request.auth.uid || isAdmin() || isStaff() || isDoctor()
+      );
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming())
+        && existing().recipientUid == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isValidId(notificationId) && (existing().recipientUid == request.auth.uid || isSuperAdmin());
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() && isValidAuditLog(incoming()) && incoming().id == logId && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /siteContent/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+      allow create, update: if isValidId(docId) && isAdmin() && isValidSiteContent(incoming()) && incoming().id == docId;
+      allow delete: if false;
+    }
+
+    match /systemSettings/{docId} {
+      allow get: if isValidId(docId) && isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if isValidId(docId) && isSuperAdmin() && isValidSystemSetting(incoming()) && incoming().id == docId;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user account and RBAC role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "ADMIN", "STAFF", "DOCTOR", "PATIENT"] },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "permissions": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Diagnostic centre branch location and operating hours.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "minLength": 4, "maxLength": 300 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "hours": { "type": "string", "maxLength": 120 },
+        "homeCollectionAvailable": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "city", "address", "phone", "active", "createdAt"]
+    },
+    "DiagnosticTest": {
+      "title": "DiagnosticTest",
+      "description": "Laboratory diagnostic test catalog entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "price": { "type": "number" },
+        "sampleType": { "type": "string", "maxLength": 100 },
+        "preparation": { "type": "string", "maxLength": 400 },
+        "turnaroundTime": { "type": "string", "maxLength": 80 },
+        "fastingRequired": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "category", "price", "sampleType", "turnaroundTime", "fastingRequired", "active", "createdAt", "updatedAt"]
+    },
+    "HealthPackage": {
+      "title": "HealthPackage",
+      "description": "Bundled preventive diagnostic package with discounted pricing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "includedTestsSummary": { "type": "string", "maxLength": 800 },
+        "testCount": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "discountedPrice": { "type": "number" },
+        "fastingRequired": { "type": "boolean" },
+        "turnaroundTime": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "originalPrice", "discountedPrice", "fastingRequired", "turnaroundTime", "active", "createdAt", "updatedAt"]
+    },
+    "Doctor": {
+      "title": "Doctor",
+      "description": "Qualified pathologist or clinical specialist profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "qualification": { "type": "string", "maxLength": 160 },
+        "specialization": { "type": "string", "maxLength": 140 },
+        "registrationNumber": { "type": "string", "maxLength": 80 },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "experienceYears": { "type": "number" },
+        "bio": { "type": "string", "maxLength": 800 },
+        "photoUrl": { "type": "string", "maxLength": 300 },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "qualification", "specialization", "registrationNumber", "active", "createdAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Authorized family member linked to a patient account.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "relation": { "type": "string", "maxLength": 50 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other"] },
+        "phone": { "type": "string", "maxLength": 24 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "ownerUid", "fullName", "relation", "age", "gender", "createdAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Diagnostic appointment, home collection, and sample tracking record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingCode": { "type": "string", "maxLength": 32 },
+        "patientUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "patientEmail": { "type": "string", "maxLength": 200 },
+        "patientPhone": { "type": "string", "minLength": 6, "maxLength": 24 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "enum": ["Male", "Female", "Other"] },
+        "branchId": { "type": "string", "maxLength": 128 },
+        "collectionType": { "type": "string", "enum": ["HOME_COLLECTION", "LAB_VISIT"] },
+        "address": { "type": "string", "maxLength": 400 },
+        "bookingDate": { "type": "string", "maxLength": 20 },
+        "timeSlot": { "type": "string", "maxLength": 40 },
+        "itemsSummary": { "type": "string", "maxLength": 800 },
+        "totalAmount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["BOOKED", "CONFIRMED", "SAMPLE_COLLECTION", "SAMPLE_RECEIVED", "PROCESSING", "REPORT_READY", "COMPLETED", "CANCELLED"]
+        },
+        "assignedStaffUid": { "type": "string", "maxLength": 128 },
+        "assignedStaffName": { "type": "string", "maxLength": 120 },
+        "sampleBarcode": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "UPI", "ONLINE"] },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "VERIFIED", "REFUNDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "bookingCode", "patientUid", "patientName", "patientPhone", "age", "gender", "branchId", "collectionType", "bookingDate", "timeSlot", "itemsSummary", "totalAmount", "status", "paymentMethod", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Laboratory diagnostic report metadata and verification workflow.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportNumber": { "type": "string", "maxLength": 40 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 32 },
+        "patientUid": { "type": "string", "maxLength": 128 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "patientPhone": { "type": "string", "maxLength": 24 },
+        "testSummary": { "type": "string", "maxLength": 500 },
+        "reportDate": { "type": "string", "maxLength": 20 },
+        "fileId": { "type": "string", "maxLength": 160 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileSize": { "type": "number" },
+        "assignedDoctorUid": { "type": "string", "maxLength": 128 },
+        "assignedDoctorName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["UPLOADED", "PENDING_VERIFICATION", "APPROVED", "REJECTED"] },
+        "verificationNotes": { "type": "string", "maxLength": 600 },
+        "digitalSignatureText": { "type": "string", "maxLength": 200 },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "reportNumber", "bookingId", "bookingCode", "patientUid", "patientName", "testSummary", "reportDate", "fileId", "fileName", "fileSize", "status", "uploadedByUid", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Billing, invoice, and payment verification record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "bookingCode": { "type": "string", "maxLength": 32 },
+        "patientUid": { "type": "string", "maxLength": 128 },
+        "patientName": { "type": "string", "maxLength": 120 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["CASH", "UPI", "ONLINE"] },
+        "transactionRef": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["PENDING", "VERIFIED", "REFUNDED", "FAILED"] },
+        "verifiedByUid": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "invoiceNumber", "bookingId", "bookingCode", "patientUid", "patientName", "amount", "method", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Patient and admin notification log.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "channel": { "type": "string", "enum": ["IN_APP", "EMAIL", "SMS", "WHATSAPP"] },
+        "deliveryStatus": { "type": "string", "enum": ["LOGGED_IN_APP", "PROVIDER_NOT_CONFIGURED", "SENT"] },
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 500 },
+        "bookingCode": { "type": "string", "maxLength": 32 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "channel", "deliveryStatus", "title", "message", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and operational audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 200 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "maxLength": 100 },
+        "resourceType": { "type": "string", "maxLength": 60 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "actorRole", "action", "resourceType", "resourceId", "createdAt"]
+    },
+    "SiteContent": {
+      "title": "SiteContent",
+      "description": "Manageable public website content.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "heroTitle": { "type": "string", "maxLength": 200 },
+        "heroSubtitle": { "type": "string", "maxLength": 400 },
+        "emergencyHelpline": { "type": "string", "maxLength": 40 },
+        "contactEmail": { "type": "string", "maxLength": 120 },
+        "operatingHours": { "type": "string", "maxLength": 120 },
+        "announcement": { "type": "string", "maxLength": 250 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "heroTitle", "heroSubtitle", "emergencyHelpline", "contactEmail", "operatingHours", "updatedAt"]
+    },
+    "SystemSetting": {
+      "title": "SystemSetting",
+      "description": "Super Admin security, payment, and retention settings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "upiId": { "type": "string", "maxLength": 120 },
+        "enableCashPayment": { "type": "boolean" },
+        "enableUpiPayment": { "type": "boolean" },
+        "enableOnlineGateway": { "type": "boolean" },
+        "reportRetentionDays": { "type": "number" },
+        "requireDoctorSignature": { "type": "boolean" },
+        "sessionTimeoutMinutes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "enableCashPayment", "enableUpiPayment", "enableOnlineGateway", "reportRetentionDays", "requireDoctorSignature", "sessionTimeoutMinutes", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User accounts and role profiles."
+    },
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Diagnostic centre branches."
+    },
+    "/tests/{testId}": {
+      "schema": { "$ref": "#/entities/DiagnosticTest" },
+      "description": "Laboratory tests catalog."
+    },
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/HealthPackage" },
+      "description": "Health checkup packages."
+    },
+    "/doctors/{doctorId}": {
+      "schema": { "$ref": "#/entities/Doctor" },
+      "description": "Pathologists and clinical specialists."
+    },
+    "/familyMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Authorized family members per patient."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Patient test bookings and sample tracking."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Uploaded diagnostic reports and verification metadata."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Invoices and payment verification records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "In-app and configured channel notification logs."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security audit logs."
+    },
+    "/siteContent/{docId}": {
+      "schema": { "$ref": "#/entities/SiteContent" },
+      "description": "Public website editable configuration."
+    },
+    "/systemSettings/{docId}": {
+      "schema": { "$ref": "#/entities/SystemSetting" },
+      "description": "Super Admin security and system configuration."
+    }
+  }
+}
